@@ -1,0 +1,8 @@
+// APIConfig.swift.example — sí se sube al repo
+// Para configurar el proyecto:
+//   1. Copia este archivo: cp Services/APIConfig.swift.example Services/APIConfig.swift
+//   2. Sustituye la URL con la que obtienes al hacer `sam deploy`
+
+enum APIConfig {
+    static let analyzeIDURL = URL(string: "https://TU_API_ID.execute-api.TU_REGION.amazonaws.com/prod/analyze-id")!
+}

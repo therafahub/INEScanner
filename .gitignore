@@ -1,0 +1,48 @@
+# ─── macOS ────────────────────────────────────────────────────────────────────
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# ─── Xcode ────────────────────────────────────────────────────────────────────
+# Build output
+build/
+DerivedData/
+
+# User-specific Xcode state (no aporta al repo)
+*.xcuserstate
+**/xcuserdata/
+*.xcuserdatad/
+
+# Playgrounds
+timeline.xctimeline
+playground.xcworkspace
+
+# SPM
+.build/
+*.resolved
+
+# ─── Configuración local con secretos ────────────────────────────────────────
+# Contiene la URL real del API Gateway. Copia APIConfig.swift.example → APIConfig.swift
+# y pon tu URL ahí. NUNCA subas APIConfig.swift.
+Services/APIConfig.swift
+
+# ─── Python / SAM backend ─────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.env
+.venv/
+venv/
+*.egg-info/
+dist/
+htmlcov/
+.coverage
+
+# SAM build artifacts (generados por `sam build`, incluyen rutas absolutas locales)
+backend/.aws-sam/
+
+# ─── Genérico ─────────────────────────────────────────────────────────────────
+*.log
+*.swp
+*.swo

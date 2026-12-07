@@ -1,0 +1,101 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  INE Scanner backend — API Gateway (HTTP API) + Lambda + Textract AnalyzeID
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Globals (aplican a todas las funciones salvo override explícito)
+# ─────────────────────────────────────────────────────────────────────────────
+Globals:
+  Function:
+    Runtime:      python3.12
+    Architectures: [arm64]          # Graviton2 — más barato y rápido
+    Timeout:      30                # Textract tarda ~2-5 s por imagen
+    MemorySize:   256
+    Environment:
+      Variables:
+        LOG_LEVEL: INFO
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Recursos
+# ─────────────────────────────────────────────────────────────────────────────
+Resources:
+
+  # ── API Gateway HTTP API ───────────────────────────────────────────────────
+  INEApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: prod
+      CorsConfiguration:
+        AllowOrigins:
+          - "*"
+        AllowMethods:
+          - POST
+          - OPTIONS
+        AllowHeaders:
+          - Content-Type
+        MaxAge: 300
+
+  # ── Función Lambda ─────────────────────────────────────────────────────────
+  AnalyzeIDFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: ine-scanner-analyze-id
+      CodeUri: src/
+      Handler: handler.lambda_handler
+      Description: Recibe imágenes de la INE y llama a Textract AnalyzeID
+      Role: !GetAtt AnalyzeIDFunctionRole.Arn
+      Events:
+        AnalyzeID:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref INEApi
+            Path:  /analyze-id
+            Method: POST
+
+  # ── Rol IAM con privilegios mínimos ───────────────────────────────────────
+  AnalyzeIDFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: ine-scanner-lambda-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        # Logs básicos de Lambda (CloudWatch)
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: TextractAnalyzeID
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: AllowAnalyzeID
+                Effect: Allow
+                Action:
+                  - textract:AnalyzeID      # único permiso requerido
+                Resource: "*"              # Textract no soporta ARN de recurso
+
+  # ── Log Group con retención ────────────────────────────────────────────────
+  AnalyzeIDLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AnalyzeIDFunction}"
+      RetentionInDays: 14
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Outputs — SAM imprime ApiURL en consola después del deploy
+# ─────────────────────────────────────────────────────────────────────────────
+Outputs:
+  ApiURL:
+    Description: "URL base del API — úsala en INEAPIService.swift"
+    Value: !Sub "https://${INEApi}.execute-api.${AWS::Region}.amazonaws.com/prod/analyze-id"
+  FunctionName:
+    Description: "Nombre de la función Lambda"
+    Value: !Ref AnalyzeIDFunction
+  FunctionArn:
+    Description: "ARN de la función Lambda"
+    Value: !GetAtt AnalyzeIDFunction.Arn

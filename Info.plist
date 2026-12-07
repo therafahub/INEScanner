@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Permiso de cámara — requerido por UIImagePickerController -->
+    <key>NSCameraUsageDescription</key>
+    <string>La app necesita acceso a la cámara para fotografiar tu INE.</string>
+
+    <!-- Permiso de fototeca — opcional, como fallback en simulador -->
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>La app puede leer fotos de tu biblioteca para usarlas como alternativa a la cámara.</string>
+
+    <!-- Permite tráfico HTTP a tu API Gateway (solo si no usas HTTPS propio) -->
+    <!-- Elimina este bloque si tu API ya es HTTPS -->
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsArbitraryLoads</key>
+        <false/>
+    </dict>
+</dict>
+</plist>
