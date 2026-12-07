@@ -1,7 +1,27 @@
 import SwiftUI
 
+/// Modo de operación de la app.
+enum ScanMode: String, CaseIterable {
+    case ine       = "INE"
+    case statement = "Estado de cuenta"
+
+    var icon: String {
+        switch self {
+        case .ine:       return "person.crop.rectangle"
+        case .statement: return "doc.text.magnifyingglass"
+        }
+    }
+}
+
 struct ContentView: View {
     @StateObject private var viewModel = INEViewModel()
+
+    @State private var scanMode: ScanMode = .ine
+    @State private var showingDocumentPicker = false
+
+    // Estado de cuenta
+    @State private var statementData: Data?
+    @State private var statementFileName: String?
 
     var body: some View {
         NavigationStack {
@@ -9,22 +29,28 @@ struct ContentView: View {
                 VStack(spacing: 24) {
 
                     // ----------------------------------------------------------
-                    // Tarjetas de captura
+                    // Selector de modo
                     // ----------------------------------------------------------
-                    ImageCaptureCard(
-                        title: "Frente",
-                        systemImage: "person.crop.rectangle",
-                        image: viewModel.frontImage
-                    ) {
-                        viewModel.selectImage(for: .front)
+                    Picker("Modo", selection: $scanMode) {
+                        ForEach(ScanMode.allCases, id: \.self) { mode in
+                            Label(mode.rawValue, systemImage: mode.icon).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: scanMode) { _ in
+                        viewModel.reset()
+                        statementData = nil
+                        statementFileName = nil
                     }
 
-                    ImageCaptureCard(
-                        title: "Reverso",
-                        systemImage: "rectangle.and.text.magnifyingglass",
-                        image: viewModel.backImage
-                    ) {
-                        viewModel.selectImage(for: .back)
+                    // ----------------------------------------------------------
+                    // Contenido según modo
+                    // ----------------------------------------------------------
+                    switch scanMode {
+                    case .ine:
+                        ineCapture
+                    case .statement:
+                        statementCapture
                     }
 
                     // ----------------------------------------------------------
@@ -35,17 +61,16 @@ struct ContentView: View {
                     } label: {
                         Group {
                             if viewModel.isLoading {
-                                ProgressView()
-                                    .tint(.white)
+                                ProgressView().tint(.white)
                             } else {
-                                Label("Analizar con Textract", systemImage: "sparkle.magnifyingglass")
+                                Label(submitLabel, systemImage: "sparkle.magnifyingglass")
                             }
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 4)
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(viewModel.frontImage == nil || viewModel.backImage == nil || viewModel.isLoading)
+                    .disabled(!canSubmit || viewModel.isLoading)
 
                     // ----------------------------------------------------------
                     // Error
@@ -74,18 +99,22 @@ struct ContentView: View {
                 }
                 .padding()
             }
-            .navigationTitle("Escáner INE")
+            .navigationTitle(scanMode == .ine ? "Escáner INE" : "Estado de cuenta")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
-                if viewModel.frontImage != nil || viewModel.backImage != nil {
+                if hasAnyContent {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Reiniciar") { viewModel.reset() }
+                        Button("Reiniciar") {
+                            viewModel.reset()
+                            statementData = nil
+                            statementFileName = nil
+                        }
                     }
                 }
             }
         }
         // ------------------------------------------------------------------
-        // Sheet del picker de cámara/galería
+        // Sheet — cámara/fototeca para INE
         // ------------------------------------------------------------------
         .sheet(isPresented: $viewModel.showingPicker) {
             CameraPickerView(
@@ -105,6 +134,83 @@ struct ContentView: View {
             }
             .ignoresSafeArea()
         }
+        // ------------------------------------------------------------------
+        // Sheet — selector de archivos para estado de cuenta
+        // ------------------------------------------------------------------
+        .sheet(isPresented: $showingDocumentPicker) {
+            DocumentPickerView(
+                fileData: $statementData,
+                fileName: $statementFileName
+            ) {
+                showingDocumentPicker = false
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // MARK: Subvistas
+    // -------------------------------------------------------------------------
+
+    @ViewBuilder
+    private var ineCapture: some View {
+        ImageCaptureCard(
+            title: "Frente",
+            systemImage: "person.crop.rectangle",
+            mode: .photo,
+            image: viewModel.frontImage
+        ) {
+            viewModel.selectImage(for: .front)
+        }
+
+        ImageCaptureCard(
+            title: "Reverso",
+            systemImage: "rectangle.and.text.magnifyingglass",
+            mode: .photo,
+            image: viewModel.backImage
+        ) {
+            viewModel.selectImage(for: .back)
+        }
+    }
+
+    @ViewBuilder
+    private var statementCapture: some View {
+        ImageCaptureCard(
+            title: "Estado de cuenta",
+            systemImage: "doc.text",
+            mode: .document,
+            fileName: statementFileName
+        ) {
+            showingDocumentPicker = true
+        }
+
+        if statementFileName != nil {
+            HStack(spacing: 6) {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+                Text("Archivo listo para procesar")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // MARK: Helpers
+    // -------------------------------------------------------------------------
+
+    private var canSubmit: Bool {
+        switch scanMode {
+        case .ine:       return viewModel.frontImage != nil && viewModel.backImage != nil
+        case .statement: return statementData != nil
+        }
+    }
+
+    private var hasAnyContent: Bool {
+        viewModel.frontImage != nil || viewModel.backImage != nil || statementData != nil
+    }
+
+    private var submitLabel: String {
+        scanMode == .ine ? "Analizar con Textract" : "Procesar estado de cuenta"
     }
 }
 

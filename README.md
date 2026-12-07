@@ -1,6 +1,8 @@
 # INEScanner
 
-App iOS que extrae los datos de una INE mexicana (nombre, fecha de nacimiento, CURP, etc.) fotografiando el frente y el reverso. El procesamiento corre en AWS con Amazon Textract AnalyzeID.
+App iOS con dos modos de operación:
+- **INE** — extrae los datos de una INE mexicana (nombre, fecha de nacimiento, CURP, etc.) fotografiando el frente y el reverso.
+- **Estado de cuenta** — selecciona un PDF desde el dispositivo (Files, iCloud Drive) para extraer las transacciones. ⚠️ El backend para este modo está pendiente de implementar (ver [Roadmap](#roadmap)).
 
 ## Arquitectura
 
@@ -143,8 +145,9 @@ INEScanner/
 │   └── INEViewModel.swift       # Lógica de estado (ObservableObject)
 │
 ├── Views/
-│   ├── CameraPickerView.swift   # UIImagePickerController wrapper
-│   ├── ImageCaptureCard.swift   # Tarjeta de captura reutilizable
+│   ├── CameraPickerView.swift   # UIImagePickerController wrapper (cámara/fototeca)
+│   ├── DocumentPickerView.swift # UIDocumentPickerViewController wrapper (PDF/archivos)
+│   ├── ImageCaptureCard.swift   # Tarjeta de captura reutilizable (foto y documento)
 │   └── ResultsView.swift        # Muestra los campos extraídos
 │
 └── backend/
@@ -195,3 +198,32 @@ logs:PutLogEvents           ┘
 - La Lambda tiene permisos mínimos: solo `textract:AnalyzeID`.
 - Las imágenes viajan por HTTPS y no se almacenan en ningún punto del backend.
 - Los errores internos de AWS no se exponen al cliente.
+
+---
+
+## Roadmap
+
+### Estado de cuenta bancario
+La app ya permite seleccionar un PDF desde el dispositivo (modo **Estado de cuenta**). El backend para procesarlo aún no está implementado. El plan:
+
+```
+iPhone
+  │  PDF → base64 → POST /analyze-statement
+  ▼
+API Gateway → Lambda
+  │  sube el PDF a S3
+  ▼
+Textract StartExpenseAnalysis  (async — 10 páginas ~15-30s)
+  │  SNS notifica cuando termina
+  ▼
+Lambda procesa GetExpenseAnalysis
+  │  extrae transacciones (fecha, descripción, cargo, abono, saldo)
+  ▼
+Base de datos (Aurora Serverless v2 o DynamoDB)
+```
+
+**Pendiente:**
+- [ ] Nuevo endpoint `/analyze-statement` en `template.yaml`
+- [ ] Lambda con `StartExpenseAnalysis` + polling/SNS
+- [ ] Modelo Swift `BankTransaction` y vista de resultados
+- [ ] Decisión de base de datos (Aurora Serverless v2 vs DynamoDB)
